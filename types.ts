@@ -31,8 +31,7 @@ export interface Kpi {
 export interface Scenario {
   id: string;
   name: string;
-  channels: ChannelData[];
-  kpis: Kpi[];
+  hotels: Hotel[];
 }
 
 
@@ -48,4 +47,23 @@ export interface ChannelPerformance {
   revenue: number;
   forecast: number;
   tag: PerformanceTag;
+}
+
+export enum PropertyType {
+  Business = 'Business',
+  Leisure = 'Leisure',
+  VacationRental = 'Vacation Rental',
+}
+
+export interface Hotel {
+  id: string;
+  name: string;
+  city: string;
+  coordinates: { lat: number; lng: number };
+  type: PropertyType;
+  rooms: number;
+  avgRate: number;
+  margin: number; // as a percentage
+  occupancy: number; // as a percentage
+  nationalities: { name: string; value: number; color: string }[];
 }

@@ -1,279 +1,256 @@
-import React, { useState, useMemo } from 'react';
-import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from 'recharts';
+import React, { useState, useMemo, useCallback } from 'react';
+import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
 import { Card } from './ui/Card';
-import { Kpi, Scenario } from '../types';
-import { DollarSignIcon, TrendingUpIcon, UsersIcon, PlusIcon, CompareIcon } from './icons/Icons';
+import { Kpi, Hotel, PropertyType, Scenario } from '../types';
+import { DollarSignIcon, TrendingUpIcon, UsersIcon, FilterIcon, BuildingIcon, FinancialIcon, GlobeIcon, PlusIcon, CompareIcon } from './icons/Icons';
 import { Button } from './ui/Button';
 import { Select } from './ui/Select';
+import { Input } from './ui/Input';
 
-const generateKpis = (margin: string, cost: string, rate: string, occupancy: string): Kpi[] => [
-    { title: 'Total Margin', value: margin, change: '+5.2%', changeType: 'increase', icon: <DollarSignIcon /> },
-    { title: 'Total Cost', value: cost, change: '+2.1%', changeType: 'increase', icon: <DollarSignIcon colorClass="text-red-500" /> },
-    { title: 'Avg. Rate', value: rate, change: '-1.8%', changeType: 'decrease', icon: <TrendingUpIcon /> },
-    { title: 'Occupancy', value: occupancy, change: '+3.0%', changeType: 'increase', icon: <UsersIcon /> },
+// --- MOCK DATA ---
+const baseHotels: Hotel[] = [
+  { id: 'h1', name: 'Grand Hyatt', city: 'New York', coordinates: { lat: 40.7128, lng: -74.0060 }, type: PropertyType.Business, rooms: 450, avgRate: 320, margin: 22, occupancy: 92, nationalities: [{ name: 'USA', value: 60, color: '#3b82f6' }, { name: 'Europe', value: 25, color: '#22c55e' }, { name: 'Asia', value: 10, color: '#f97316'}, { name: 'Other', value: 5, color: '#6b7280'}] },
+  { id: 'h2', name: 'Beachfront Resort', city: 'Cancun', coordinates: { lat: 21.1619, lng: -86.8515 }, type: PropertyType.Leisure, rooms: 280, avgRate: 250, margin: 18, occupancy: 95, nationalities: [{ name: 'USA', value: 50, color: '#3b82f6' }, { name: 'Europe', value: 30, color: '#22c55e' }, { name: 'LatAm', value: 15, color: '#f97316'}, { name: 'Other', value: 5, color: '#6b7280'}] },
+  { id: 'h3', name: 'The Ritz', city: 'London', coordinates: { lat: 51.5099, lng: -0.1180 }, type: PropertyType.Business, rooms: 320, avgRate: 450, margin: 28, occupancy: 88, nationalities: [{ name: 'USA', value: 20, color: '#3b82f6' }, { name: 'Europe', value: 65, color: '#22c55e' }, { name: 'Asia', value: 10, color: '#f97316'}, { name: 'Other', value: 5, color: '#6b7280'}] },
+  { id: 'h4', name: 'Tokyo Palace', city: 'Tokyo', coordinates: { lat: 35.6895, lng: 139.6917 }, type: PropertyType.Business, rooms: 510, avgRate: 400, margin: 25, occupancy: 94, nationalities: [{ name: 'USA', value: 15, color: '#3b82f6' }, { name: 'Europe', value: 20, color: '#22c55e' }, { name: 'Asia', value: 60, color: '#f97316'}, { name: 'Other', value: 5, color: '#6b7280'}] },
+  { id: 'h5', name: 'Sydney Harbour View', city: 'Sydney', coordinates: { lat: -33.8688, lng: 151.2093 }, type: PropertyType.Leisure, rooms: 300, avgRate: 280, margin: 15, occupancy: 85, nationalities: [{ name: 'USA', value: 10, color: '#3b82f6' }, { name: 'Europe', value: 25, color: '#22c55e' }, { name: 'Oceania', value: 55, color: '#f97316'}, { name: 'Other', value: 10, color: '#6b7280'}] },
+  { id: 'h6', name: 'Alpine Chalet', city: 'Zermatt', coordinates: { lat: 46.0207, lng: 7.7491 }, type: PropertyType.VacationRental, rooms: 80, avgRate: 550, margin: 35, occupancy: 78, nationalities: [{ name: 'USA', value: 10, color: '#3b82f6' }, { name: 'Europe', value: 80, color: '#22c55e' }, { name: 'Asia', value: 5, color: '#f97316'}, { name: 'Other', value: 5, color: '#6b7280'}] },
 ];
 
-const initialScenarios: Scenario[] = [
-    {
-        id: 'baseline',
-        name: 'Baseline',
-        channels: [
-            { name: 'OTA', share: 45, color: '#3b82f6' },
-            { name: 'Direct', share: 25, color: '#22c55e' },
-            { name: 'TTOO', share: 20, color: '#f97316' },
-            { name: 'Agency', share: 10, color: '#8b5cf6' },
-        ],
-        kpis: generateKpis('€2.3M', '€850K', '€182.50', '88.5%'),
-    },
-    {
-        id: 'optimized',
-        name: 'Optimized',
-        channels: [
-            { name: 'OTA', share: 35, color: '#3b82f6' },
-            { name: 'Direct', share: 40, color: '#22c55e' },
-            { name: 'TTOO', share: 15, color: '#f97316' },
-            { name: 'Agency', share: 10, color: '#8b5cf6' },
-        ],
-        kpis: generateKpis('€2.5M', '€810K', '€185.00', '90.1%'),
-    }
+const mockScenarios: Scenario[] = [
+    { id: 's1', name: 'Baseline', hotels: baseHotels },
+    { id: 's2', name: 'Optimized', hotels: baseHotels.map(h => ({ ...h, margin: h.margin * 1.1, avgRate: h.avgRate * 1.05 })) },
+    { id: 's3', name: 'Aggressive', hotels: baseHotels.map(h => ({ ...h, occupancy: Math.min(100, h.occupancy * 1.08), margin: h.margin * 0.95 })) },
 ];
 
-const barChartData = [
-    { month: 'Jan', OTA: 400, Direct: 240, TTOO: 210, Agency: 100 },
-    { month: 'Feb', OTA: 300, Direct: 139, TTOO: 221, Agency: 90 },
-    { month: 'Mar', OTA: 200, Direct: 980, TTOO: 229, Agency: 120 },
-    { month: 'Apr', OTA: 278, Direct: 390, TTOO: 200, Agency: 110 },
-    { month: 'May', OTA: 189, Direct: 480, TTOO: 218, Agency: 80 },
-    { month: 'Jun', OTA: 239, Direct: 380, TTOO: 250, Agency: 130 },
-];
+// --- UTILITY FUNCTIONS ---
+const calculateKpis = (hotels: Hotel[]): Kpi[] => {
+    if (hotels.length === 0) return [];
+    const totalRooms = hotels.reduce((sum, h) => sum + h.rooms, 0);
+    const avgOccupancy = hotels.reduce((sum, h) => sum + h.occupancy * h.rooms, 0) / totalRooms || 0;
+    const avgRate = hotels.reduce((sum, h) => sum + h.avgRate * h.rooms, 0) / totalRooms || 0;
+    const avgMargin = hotels.reduce((sum, h) => sum + h.margin * h.rooms, 0) / totalRooms || 0;
+    const financialOpt = hotels.length * 15000; // Mock calculation
+    return [
+        { title: 'Avg. Margin', value: `${avgMargin.toFixed(1)}%`, change: '', changeType: 'increase', icon: <DollarSignIcon /> },
+        { title: 'Avg. Rate', value: `€${avgRate.toFixed(2)}`, change: '', changeType: 'increase', icon: <TrendingUpIcon /> },
+        { title: 'Avg. Occupancy', value: `${avgOccupancy.toFixed(1)}%`, change: '', changeType: 'increase', icon: <UsersIcon /> },
+        { title: 'Financial Opt. Margin', value: `+€${(financialOpt / 1000).toFixed(0)}k`, change: '', changeType: 'increase', icon: <FinancialIcon /> }
+    ];
+};
 
-const Gauge: React.FC<{ label: string; value: number; color: string }> = ({ label, value, color }) => (
-    <div className="flex flex-col items-center">
-        <div className="relative w-32 h-16">
-            <div className="absolute bottom-0 left-0 w-full h-full border-8 border-gray-200 rounded-t-full border-b-0 overflow-hidden">
-                <div 
-                    className="absolute bottom-0 left-0 w-full h-full rounded-t-full border-b-0 origin-bottom transform-gpu transition-transform duration-500"
-                    style={{ backgroundColor: color, transform: `rotate(${value * 1.8}deg)` }}
-                />
+// --- SUB-COMPONENTS ---
+const KpiCard: React.FC<{ kpi: Kpi }> = ({ kpi }) => ( <Card className="flex items-center justify-between p-3"> <div> <p className="text-xs text-gray-500">{kpi.title}</p> <p className="text-xl font-bold text-gray-800">{kpi.value}</p> </div> <div className="bg-primary-light p-2 rounded-full">{kpi.icon}</div> </Card> );
+const FilterPanel: React.FC<{ filters: any; setFilters: any; onReset: any; cities: string[] }> = ({ filters, setFilters, onReset, cities }) => {
+    const handleFilterChange = (key: string, value: string) => setFilters((prev: any) => ({ ...prev, [key]: value }));
+    return (
+        <Card title="Filters & Segments" className="h-full flex flex-col">
+            <div className="space-y-4 flex-grow">
+                <Select label="Property Type" value={filters.type} onChange={(e) => handleFilterChange('type', e.target.value)} options={['All', ...Object.values(PropertyType)]} />
+                <Select label="City" value={filters.city} onChange={(e) => handleFilterChange('city', e.target.value)} options={['All', ...cities]} />
+                <Input label="Min. Rooms" type="number" placeholder="e.g., 300" value={filters.minRooms} onChange={(e) => handleFilterChange('minRooms', e.target.value)} />
+                <Select label="Performance Tier" value={filters.performance} onChange={(e) => handleFilterChange('performance', e.target.value)} options={['All', 'High Margin (>25%)', 'Low Margin (<20%)']} />
             </div>
-            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-28 h-14 bg-surface rounded-t-full border-b-0" />
-            <div className="absolute bottom-1 left-1/2 -translate-x-1/2 text-xl font-bold">{value}%</div>
-        </div>
-        <div className="text-sm font-medium mt-1">{label}</div>
-    </div>
-);
-
-const ScenarioComparison: React.FC<{ scenarios: Scenario[] }> = ({ scenarios }) => (
-    <Card title="Scenario Comparison Benchmark">
-        <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-                <thead className="bg-gray-50 text-xs uppercase text-gray-700">
-                    <tr>
-                        <th className="p-3 font-semibold">Metric</th>
-                        {scenarios.map(s => <th key={s.id} className="p-3 font-semibold text-center">{s.name}</th>)}
-                    </tr>
-                </thead>
-                <tbody>
-                    {scenarios[0]?.kpis.map(kpi => (
-                        <tr key={kpi.title} className="border-b hover:bg-gray-50">
-                            <td className="p-3 font-medium text-gray-900">{kpi.title}</td>
-                            {scenarios.map(s => (
-                                <td key={s.id} className="p-3 text-center">
-                                    {s.kpis.find(k => k.title === kpi.title)?.value}
-                                </td>
-                            ))}
-                        </tr>
-                    ))}
-                    <tr className="bg-gray-50"><td colSpan={scenarios.length + 1} className="p-1"></td></tr>
-                    {scenarios[0]?.channels.map(channel => (
-                        <tr key={channel.name} className="border-b hover:bg-gray-50">
-                            <td className="p-3 font-medium text-gray-900 flex items-center">
-                                <span className="w-3 h-3 rounded-full mr-2" style={{ backgroundColor: channel.color }}></span>
-                                {channel.name} Share
-                            </td>
-                            {scenarios.map(s => (
-                                <td key={s.id} className="p-3 text-center font-mono">
-                                    {Math.round(s.channels.find(c => c.name === channel.name)?.share ?? 0)}%
-                                </td>
-                            ))}
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
-    </Card>
-);
-
-const SimulationDashboard: React.FC = () => {
-    const [scenarios, setScenarios] = useState<Scenario[]>(initialScenarios);
-    const [activeScenarioId, setActiveScenarioId] = useState<string>('baseline');
-    const [isComparing, setIsComparing] = useState<boolean>(false);
-
-    const activeScenario = useMemo(() => scenarios.find(s => s.id === activeScenarioId)!, [scenarios, activeScenarioId]);
-
-    const handleSliderChange = (channelName: string, newValue: number) => {
-        setScenarios(currentScenarios => 
-            currentScenarios.map(scenario => {
-                if (scenario.id !== activeScenarioId) return scenario;
-
-                const updatedChannels = [...scenario.channels];
-                const channelIndex = updatedChannels.findIndex(c => c.name === channelName);
-                
-                const oldValue = updatedChannels[channelIndex].share;
-                updatedChannels[channelIndex].share = newValue;
-
-                const totalOtherShare = updatedChannels.reduce((sum, ch, i) => i === channelIndex ? sum : sum + ch.share, 0);
-                const diff = (100 - newValue) - totalOtherShare;
-
-                if (totalOtherShare > 0) {
-                    for (let i = 0; i < updatedChannels.length; i++) {
-                        if (i !== channelIndex) {
-                            const proportion = updatedChannels[i].share / totalOtherShare;
-                            updatedChannels[i].share += diff * proportion;
-                        }
-                    }
-                }
-                
-                // Final normalization to ensure sum is exactly 100
-                const total = updatedChannels.reduce((sum, ch) => sum + ch.share, 0);
-                const normFactor = 100 / total;
-                updatedChannels.forEach(ch => ch.share *= normFactor);
-
-                return { ...scenario, channels: updatedChannels };
-            })
-        );
-    };
-
-    const handleCreateNewScenario = () => {
-        const name = prompt("Enter new scenario name:", `My Scenario ${scenarios.length - 1}`);
-        if (name && !scenarios.some(s => s.name === name)) {
-            const newScenario: Scenario = {
-                id: `scenario-${Date.now()}`,
-                name,
-                channels: JSON.parse(JSON.stringify(initialScenarios[0].channels)),
-                kpis: JSON.parse(JSON.stringify(initialScenarios[0].kpis))
-            };
-            setScenarios([...scenarios, newScenario]);
-            setActiveScenarioId(newScenario.id);
-        } else if (name) {
-            alert("A scenario with this name already exists.");
-        }
-    };
-    
-    if (!activeScenario) return <div>Loading...</div>;
+            <Button variant="outline" onClick={onReset} className="w-full mt-4"> <FilterIcon /> Reset Filters </Button>
+        </Card>
+    );
+};
+const InteractiveMap: React.FC<{ hotels: Hotel[]; selectedHotelId: string | null; onSelectHotel: (id: string | null) => void }> = ({ hotels, selectedHotelId, onSelectHotel }) => {
+    const MAP_WIDTH = 800; const MAP_HEIGHT = 400;
+    const project = (lat: number, lng: number) => ({ x: (lng + 180) * (MAP_WIDTH / 360), y: (MAP_HEIGHT / 2) - (MAP_WIDTH / (2 * Math.PI)) * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI / 180) / 2)) });
+    const getMarginColor = (margin: number) => margin > 25 ? 'fill-profit' : margin < 20 ? 'fill-danger' : 'fill-risk';
+    return (
+        <Card title="Hotel Network Performance" className="h-full flex flex-col">
+            <div className="flex-grow bg-blue-100 rounded-md relative overflow-hidden" onClick={() => onSelectHotel(null)}>
+                <svg width="100%" height="100%" viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}>
+                    <path d="M400,200 m-200,0 a200,200 0 1,0 400,0 a200,200 0 1,0 -400,0" fill="#e0f2fe" stroke="#a5f3fc" strokeWidth="0.5" />
+                    <text x="50" y="30" fontSize="12" fill="#0369a1">The Americas</text>
+                    <text x="350" y="80" fontSize="12" fill="#0369a1">Europe & Africa</text>
+                    <text x="600" y="150" fontSize="12" fill="#0369a1">Asia & Oceania</text>
+                    {hotels.map(hotel => {
+                        const { x, y } = project(hotel.coordinates.lat, hotel.coordinates.lng);
+                        const isSelected = hotel.id === selectedHotelId;
+                        return (
+                            <g key={hotel.id} transform={`translate(${x}, ${y})`} onClick={(e) => { e.stopPropagation(); onSelectHotel(hotel.id); }}>
+                                <circle cx="0" cy="0" r={isSelected ? 8 : 5} className={`${getMarginColor(hotel.margin)} cursor-pointer transition-all duration-300`} stroke="#fff" strokeWidth={isSelected ? "2" : "1"} />
+                                <title>{`${hotel.name} (${hotel.city})\nMargin: ${hotel.margin}%`}</title>
+                            </g>
+                        );
+                    })}
+                </svg>
+            </div>
+            <p className="text-xs text-center text-gray-500 mt-2">Click on a hotel to isolate its data. Click map to view aggregate.</p>
+        </Card>
+    );
+};
+const NationalityBreakdown: React.FC<{ data: { name: string, value: number, color: string }[] }> = ({ data }) => {
+    return (
+        <Card title="Guest Nationality Forecast" className="h-full flex flex-col">
+            <div className="flex-grow">
+                <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                        <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={40} outerRadius={70} paddingAngle={3} labelLine={false}
+                            label={({ cx, cy, midAngle, innerRadius, outerRadius, percent }) => {
+// Fix: Destructured properties from recharts callbacks can be of mixed types.
+// Explicitly converting them to numbers before performing arithmetic operations
+// prevents potential runtime errors and satisfies TypeScript's type checker.
+                                const numericInnerRadius = Number(innerRadius);
+                                const numericOuterRadius = Number(outerRadius);
+                                const radius = numericInnerRadius + (numericOuterRadius - numericInnerRadius) * 1.2;
+                                const x = Number(cx) + radius * Math.cos(-midAngle * (Math.PI / 180));
+                                const y = Number(cy) + radius * Math.sin(-midAngle * (Math.PI / 180));
+                                return <text x={x} y={y} fill="#4b5563" textAnchor={x > Number(cx) ? 'start' : 'end'} dominantBaseline="central" fontSize={12}>{`${(percent * 100).toFixed(0)}%`}</text>;
+                            }}
+                        >
+                            {data.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.color} />)}
+                        </Pie>
+                        <Tooltip formatter={(value) => `${value}%`} />
+                        <Legend iconSize={10} wrapperStyle={{ fontSize: '12px' }} />
+                    </PieChart>
+                </ResponsiveContainer>
+            </div>
+        </Card>
+    );
+};
+const ScenarioComparisonTable: React.FC<{ scenarios: Scenario[]; filters: any }> = ({ scenarios, filters }) => {
+    const kpiTitles = ['Avg. Margin', 'Avg. Rate', 'Avg. Occupancy', 'Financial Opt. Margin'];
+    const calculatedData = useMemo(() => {
+        return scenarios.map(scenario => {
+            let filtered = scenario.hotels;
+            if (filters.type !== 'All') filtered = filtered.filter(h => h.type === filters.type);
+            if (filters.city !== 'All') filtered = filtered.filter(h => h.city === filters.city);
+            if (filters.minRooms) filtered = filtered.filter(h => h.rooms >= parseInt(filters.minRooms));
+            if (filters.performance === 'High Margin (>25%)') filtered = filtered.filter(h => h.margin > 25);
+            else if (filters.performance === 'Low Margin (<20%)') filtered = filtered.filter(h => h.margin < 20);
+            
+            const kpis = calculateKpis(filtered);
+            const kpiMap = new Map(kpis.map(k => [k.title, k.value]));
+            return { name: scenario.name, kpis: kpiMap };
+        });
+    }, [scenarios, filters]);
 
     return (
-        <div className="space-y-6">
-            <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
-                <h2 className="text-2xl font-bold text-gray-800">Scenario Simulation</h2>
-                <div className="flex items-center flex-wrap gap-2">
-                    <Select
-                        label="Active Scenario"
-                        value={activeScenario.name}
-                        onChange={(e) => {
-                            const selected = scenarios.find(s => s.name === e.target.value);
-                            if (selected) setActiveScenarioId(selected.id);
-                        }}
-                        options={scenarios.map(s => s.name)}
-                    />
-                    <Button variant="outline" onClick={() => setIsComparing(!isComparing)}>
-                        <CompareIcon /> {isComparing ? 'Hide Comparison' : 'Compare Scenarios'}
-                    </Button>
-                    <Button variant="outline" onClick={handleCreateNewScenario}>
-                        <PlusIcon /> Create New
-                    </Button>
-                    <Button onClick={() => alert(`Scenario '${activeScenario.name}' is up to date.`)}>Update Scenario</Button>
+        <Card title="Scenario KPI Comparison" className="h-full">
+            <div className="overflow-x-auto">
+                <table className="w-full text-sm text-left text-gray-500">
+                    <thead className="text-xs text-gray-700 uppercase bg-gray-50">
+                        <tr>
+                            <th scope="col" className="px-6 py-3">Metric</th>
+                            {calculatedData.map(data => <th key={data.name} scope="col" className="px-6 py-3 text-center">{data.name}</th>)}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {kpiTitles.map(title => (
+                            <tr key={title} className="bg-white border-b">
+                                <th scope="row" className="px-6 py-4 font-medium text-gray-900 whitespace-nowrap">{title}</th>
+                                {calculatedData.map(data => <td key={data.name} className="px-6 py-4 text-center font-semibold text-lg text-gray-800">{data.kpis.get(title) || 'N/A'}</td>)}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </Card>
+    );
+};
+
+// --- MAIN DASHBOARD COMPONENT ---
+const SimulationDashboard: React.FC = () => {
+    const [scenarios, setScenarios] = useState<Scenario[]>(mockScenarios);
+    const [activeScenarioId, setActiveScenarioId] = useState<string>(mockScenarios[0].id);
+    const [filters, setFilters] = useState({ type: 'All', city: 'All', minRooms: '', performance: 'All' });
+    const [selectedHotelId, setSelectedHotelId] = useState<string | null>(null);
+    const [isComparisonMode, setComparisonMode] = useState(false);
+
+    const activeScenario = useMemo(() => scenarios.find(s => s.id === activeScenarioId)!, [scenarios, activeScenarioId]);
+    const uniqueCities = useMemo(() => [...new Set(activeScenario.hotels.map(h => h.city))], [activeScenario]);
+
+    const filteredHotels = useMemo(() => {
+        let filtered = activeScenario.hotels;
+        if (filters.type !== 'All') filtered = filtered.filter(h => h.type === filters.type);
+        if (filters.city !== 'All') filtered = filtered.filter(h => h.city === filters.city);
+        if (filters.minRooms) filtered = filtered.filter(h => h.rooms >= parseInt(filters.minRooms));
+        if (filters.performance !== 'All') {
+            if (filters.performance === 'High Margin (>25%)') filtered = filtered.filter(h => h.margin > 25);
+            else if (filters.performance === 'Low Margin (<20%)') filtered = filtered.filter(h => h.margin < 20);
+        }
+        return filtered;
+    }, [activeScenario, filters]);
+
+    const displayData = useMemo(() => {
+        const sourceHotels = selectedHotelId ? activeScenario.hotels.filter(h => h.id === selectedHotelId) : filteredHotels;
+        if (sourceHotels.length === 0) return { title: 'No Data for Selection', kpis: [], nationalityData: [] };
+        
+        const kpis = calculateKpis(sourceHotels);
+        const nationalityMap = new Map<string, { total: number, color: string }>();
+        sourceHotels.forEach(hotel => { hotel.nationalities.forEach(nat => { const existing = nationalityMap.get(nat.name) || { total: 0, color: nat.color }; nationalityMap.set(nat.name, { total: existing.total + nat.value, color: nat.color }); }); });
+        let totalNatValue = 0;
+        nationalityMap.forEach(v => totalNatValue += v.total);
+        const nationalityData = Array.from(nationalityMap.entries()).map(([name, data]) => ({ name, value: (data.total / totalNatValue) * 100, color: data.color }));
+        const title = selectedHotelId ? sourceHotels[0].name : `${filteredHotels.length} Properties Selected`;
+        return { title, kpis, nationalityData };
+    }, [filteredHotels, selectedHotelId, activeScenario]);
+
+    const resetFilters = useCallback(() => {
+        setFilters({ type: 'All', city: 'All', minRooms: '', performance: 'All' });
+        setSelectedHotelId(null);
+    }, []);
+    
+    const createNewScenario = useCallback(() => {
+        const newScenario: Scenario = {
+            id: `s${scenarios.length + 1}`,
+            name: `Custom Scenario ${scenarios.filter(s => s.name.startsWith('Custom')).length + 1}`,
+            hotels: baseHotels.map(h => ({ ...h, avgRate: h.avgRate * 0.9, occupancy: Math.min(100, h.occupancy * 1.1) })) // Example modification
+        };
+        setScenarios(prev => [...prev, newScenario]);
+        setActiveScenarioId(newScenario.id);
+        setComparisonMode(false);
+    }, [scenarios]);
+
+    return (
+        <div className="space-y-4">
+            <Card className="p-3">
+                <div className="flex flex-wrap justify-between items-center gap-4">
+                    <div className="flex items-center flex-wrap gap-2 border-r pr-4">
+                         <h3 className="text-md font-semibold text-gray-600 mr-2">Scenarios:</h3>
+                        {scenarios.map(scenario => (
+                            <Button key={scenario.id} variant={activeScenarioId === scenario.id ? 'solid' : 'ghost'} size="sm" onClick={() => setActiveScenarioId(scenario.id)}>{scenario.name}</Button>
+                        ))}
+                    </div>
+                     <div className="flex items-center gap-2">
+                        <Button variant="outline" size="sm" onClick={createNewScenario}><PlusIcon/> Create New</Button>
+                        <Button variant={isComparisonMode ? "solid" : "outline"} size="sm" onClick={() => setComparisonMode(!isComparisonMode)}><CompareIcon/> Compare Scenarios</Button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <GlobeIcon className="w-6 h-6 text-primary" />
+                        <span className="font-semibold text-lg text-gray-700">{isComparisonMode ? 'Comparison Mode' : displayData.title}</span>
+                    </div>
                 </div>
-            </div>
-            
-            {isComparing && <ScenarioComparison scenarios={scenarios} />}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                {activeScenario.kpis.map((kpi) => (
-                    <Card key={kpi.title} className="flex items-center justify-between p-4">
-                        <div>
-                            <p className="text-sm text-gray-500">{kpi.title}</p>
-                            <p className="text-2xl font-bold text-gray-800">{kpi.value}</p>
-                            <p className={`text-sm font-medium ${kpi.changeType === 'increase' ? 'text-profit' : 'text-danger'}`}>
-                                {kpi.change}
-                            </p>
-                        </div>
-                        <div className="bg-primary-light p-3 rounded-full">{kpi.icon}</div>
-                    </Card>
-                ))}
-            </div>
-            
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <Card title="Dynamic Channel Mix" className="lg:col-span-2">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-                        <div className="h-64">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <Pie data={activeScenario.channels} dataKey="share" nameKey="name" cx="50%" cy="50%" outerRadius={80} label={(entry) => `${Math.round(entry.value)}%`}>
-                                        {activeScenario.channels.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.color} />)}
-                                    </Pie>
-                                    <Tooltip formatter={(value: number) => `${value.toFixed(1)}%`}/>
-                                    <Legend />
-                                </PieChart>
-                            </ResponsiveContainer>
-                        </div>
-                        <div className="space-y-4">
-                            {activeScenario.channels.map((channel) => (
-                                <div key={channel.name}>
-                                    <label className="flex justify-between text-sm font-medium">
-                                        <span>{channel.name}</span>
-                                        <span>{Math.round(channel.share)}%</span>
-                                    </label>
-                                    <input
-                                        type="range"
-                                        min="0"
-                                        max="100"
-                                        step="1"
-                                        value={channel.share}
-                                        onChange={(e) => handleSliderChange(channel.name, parseInt(e.target.value))}
-                                        className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
-                                        style={{ accentColor: channel.color }}
-                                    />
+            </Card>
+            <div className="flex flex-col lg:flex-row gap-6" style={{ height: 'calc(100vh - 16rem)' }}>
+                <div className="w-full lg:w-1/4">
+                    <FilterPanel filters={filters} setFilters={setFilters} onReset={resetFilters} cities={uniqueCities} />
+                </div>
+                <div className="w-full lg:w-3/4 flex flex-col gap-6">
+                    {isComparisonMode ? (
+                        <ScenarioComparisonTable scenarios={scenarios} filters={filters} />
+                    ) : (
+                        <>
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                {displayData.kpis.map(kpi => <KpiCard key={kpi.title} kpi={kpi} />)}
+                            </div>
+                            <div className="flex-grow grid grid-cols-1 xl:grid-cols-3 gap-6">
+                                <div className="xl:col-span-2">
+                                    <InteractiveMap hotels={filteredHotels} selectedHotelId={selectedHotelId} onSelectHotel={setSelectedHotelId} />
                                 </div>
-                            ))}
-                        </div>
-                    </div>
-                </Card>
-
-                <Card title="Key Indicators">
-                    <div className="flex justify-around items-center h-full">
-                        <Gauge label="Risk Exposure" value={35} color="#f59e0b" />
-                        <Gauge label="Occupancy Rate" value={89} color="#22c55e" />
-                    </div>
-                </Card>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <Card title="Monthly Roomnights by Channel" className="lg:col-span-2">
-                    <div className="h-80">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={barChartData}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                <XAxis dataKey="month" fontSize={12} />
-                                <YAxis fontSize={12} />
-                                <Tooltip />
-                                <Legend />
-                                {activeScenario.channels.map(ch => <Bar key={ch.name} dataKey={ch.name} stackId="a" fill={ch.color} />)}
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </div>
-                </Card>
-
-                <Card title="Market Sensitivity">
-                    <div className="space-y-4">
-                        <Select label="Demand Growth (Origin)" options={['All', 'Europe +5%', 'USA -2%', 'Asia +10%']} />
-                        <Select label="Cancellations" options={['Baseline', 'Increase by 5%', 'Decrease by 3%']} />
-                        <Select label="Client Type Shift" options={['Baseline', 'More Leisure', 'More Corporate']} />
-                    </div>
-                </Card>
+                                <div className="xl:col-span-1">
+                                    <NationalityBreakdown data={displayData.nationalityData} />
+                                </div>
+                            </div>
+                        </>
+                    )}
+                </div>
             </div>
         </div>
     );
 };
-
 export default SimulationDashboard;
