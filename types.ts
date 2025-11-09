@@ -1,4 +1,3 @@
-// Fix: Import React to resolve 'React' not found error for React.ReactNode type.
 import React from 'react';
 
 export enum UserRole {
@@ -12,28 +11,46 @@ export enum View {
   Monitoring = 'Monitoring',
 }
 
-export type Channel = 'TTOO' | 'OTA' | 'Direct' | 'Agency';
+export type ChannelGroupName = 'TTOO' | 'OTA' | 'Direct' | 'Agency' | 'Others';
 
-export interface ChannelData {
-  name: Channel;
-  share: number;
+export interface IndividualChannel {
+  name: string;
+  share: number; // Share within the group (%)
+  commission: number; // %
+  cancellationRate: number; // %
+  variableCostPerRN: number; // currency
+}
+
+export interface ChannelGroup {
+  name: ChannelGroupName;
+  share: number; // Share of the total mix (%)
+  channels: IndividualChannel[];
   color: string;
 }
 
-export interface Kpi {
-  title: string;
-  value: string;
-  change: string;
-  changeType: 'increase' | 'decrease';
-  icon: React.ReactNode;
+export interface ScenarioAssumptions {
+  demandGrowth: number; // %
+  macroEconomicFactor: number; // multiplier, e.g., 1.0 for neutral
+  cancellationRiskImpact: number; // multiplier for margin penalty from cancellations
 }
 
 export interface Scenario {
   id: string;
   name: string;
-  hotels: Hotel[];
+  isEditable: boolean;
+  channelMix: ChannelGroup[];
+  assumptions: ScenarioAssumptions;
+  hotels: Hotel[]; // Base hotel data
 }
 
+export interface Kpi {
+  title: string;
+  value: string;
+  change?: string;
+  changeType?: 'increase' | 'decrease' | 'neutral';
+  icon: React.ReactNode;
+  description: string;
+}
 
 export enum PerformanceTag {
   Optimal = 'Optimal',
@@ -42,7 +59,7 @@ export enum PerformanceTag {
 }
 
 export interface ChannelPerformance {
-  channel: Channel;
+  channel: string;
   bookings: number;
   revenue: number;
   forecast: number;
@@ -62,8 +79,12 @@ export interface Hotel {
   coordinates: { lat: number; lng: number };
   type: PropertyType;
   rooms: number;
-  avgRate: number;
-  margin: number; // as a percentage
-  occupancy: number; // as a percentage
+  baseAvgRate: number; 
   nationalities: { name: string; value: number; color: string }[];
+}
+
+export interface CalculatedMetrics {
+    kpis: Kpi[];
+    nationalityData: { name: string; value: number; color: string }[];
+    channelMetrics: { name: string; margin: number, revenue: number }[];
 }
